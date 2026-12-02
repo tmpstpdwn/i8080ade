@@ -1,5 +1,7 @@
 #include <stdbool.h>
+#include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include "source.h"
 #include "lexer.h"
@@ -41,53 +43,91 @@ static bool assemble(struct SourceFile *source_file, struct Vector *buffer) {
   return vector_len(buffer) > 0;
 }
 
-static struct Vector *assemble_source(const char *file_text, const char *file_name, struct Vector *buffer) {
-  if (!file_text || !file_name || !buffer) return NULL;
+static bool assemble_source(const char *file_text, const char *file_name, struct Vector *buffer, enum DumpMode dump_mode) {
+  if (!file_text || !file_name) return false;
 
-  struct Vector *result = NULL;
+  bool ret = true;
 
   struct SourceFile *source_file = source_file_new(file_name, file_text);
-  if (!source_file) return NULL;
+  if (!source_file) return false;
 
   lexer_tokenize(source_file);
+  if (vector_len(source_file->tokens) == 0) {
+    printf("No tokens found!!!\n");
+    ret = false;
+    goto end;
+  }
+  if (dump_mode == DUMP_TOKENS) {
+    lexer_print_tokens(source_file);
+    goto end;
+  }
+
   parser_parse(source_file);
   labels_build_table(source_file);
   labels_resolve_all(source_file);
   parser_validate(source_file);
 
-  if (vector_len(source_file->diagnostics)) {
-    diagnostics_print(source_file);
-  } else if (assemble(source_file, buffer)) {
-    result = buffer;
+  if (dump_mode != DUMP_NONE) {
+    switch (dump_mode) {
+      case DUMP_PARSED:
+        parser_print_items(source_file);
+        break;
+      case DUMP_DIAGNOSTICS:
+        diagnostics_print_pretty(source_file);
+        break;
+      case DUMP_DIAGNOSTICS_RAW:
+        diagnostics_print_raw(source_file);
+        break;
+      default:
+        break;
+    }
+    goto end;
   }
 
+  if (vector_len(source_file->diagnostics)) {
+    diagnostics_print_pretty(source_file);
+    ret = false;
+  } else {
+    ret = assemble(source_file, buffer);
+  }
+
+end:
   source_file_free(source_file);
-  return result;
+  return ret;
 }
 
-bool assemble_file(const char *in, const char *out) {
+bool assemble_file(const char *in, const char *out, enum DumpMode dump_mode) {
+  if (!in || (dump_mode == DUMP_NONE && !out)) return false;
+  if (!strlen(in) || (dump_mode == DUMP_NONE && !strlen(out))) return false;
+
   char *text = file_read(in);
   if (!text) {
     fprintf(stderr, "Error: cannot read '%s'\n", in);
     return false;
   }
 
-  struct Vector *buf = vector_new(sizeof(uint8_t));
-  if (!buf) {
-    fprintf(stderr, "Error: out of memory\n");
-    free(text);
-    return false;
-  }
+  struct Vector *buf = NULL;
 
-  if (assemble_source(text, in, buf)) {
+  if (dump_mode == DUMP_NONE) {
+    buf = vector_new(sizeof(uint8_t));
+    if (!buf) {
+      fprintf(stderr, "Error: out of memory\n");
+      free(text);
+      return false;
+    }
+  }
+  
+  bool ok = assemble_source(text, in, buf, dump_mode);
+  if (ok && dump_mode == DUMP_NONE) {
     if (file_write(out, vector_get_data(buf), vector_len(buf))) {
       printf("Written to %s\n", out);
     } else {
       fprintf(stderr, "Error: cannot write '%s'\n", out);
+      ok = false;
     }
   }
 
   free(text);
   vector_free(buf);
-  return true;
+  return ok;
 }

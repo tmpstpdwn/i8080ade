@@ -20,6 +20,11 @@ struct Slice slice_from(const char *s, size_t from, size_t to) {
   };
 }
 
+struct Slice slice_whole(const char *s) {
+  if (!s) return (struct Slice){0};
+  return slice_from(s, 0, strlen(s));
+}
+
 bool slice_eq(struct Slice a, struct Slice b, bool nocase) {
   if (a.len != b.len) return false;
   if (a.len == 0) return true;

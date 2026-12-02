@@ -10,14 +10,12 @@
 
 ```
 Usage:
-  i8080ade -a <input.asm> <output.bin>
-  i8080ade -d <input.bin>
-  i8080ade -h | --help
+  i8080ade -a | --assemble <input.asm> <output.bin> Assemble a source file
+  i8080ade -d | --disassemble <input.bin>           Disassemble a binary file
+  i8080ade      --dump=MODE <input.asm>             Print an intermediate stage and exit
+  i8080ade -h | --help                              Show this help
 
-Options:
-  -a    Assemble a source file
-  -d    Disassemble a binary file
-  -h    Display this help message
+Dump modes: tokens, parsed, diagnostics, diagnostics-raw
 ```
 
 ## License

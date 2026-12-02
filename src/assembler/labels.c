@@ -46,7 +46,7 @@ void labels_build_table(struct SourceFile *source_file) {
         break;
       case PARSED_LABEL:
         if (labels_resolve(source_file, p->label.text, &dummy)) {
-          diagnostics_add(source_file, p->label.range, "label '%s' is already defined", p->label.text);
+          diagnostics_add(source_file, DIAG_DUPLICATE_LABEL, p->label.range, "label '%s' is already defined", p->label.text);
         } else {
           labels_add(source_file, (struct Label){p->label.text, (uint16_t)address_counter});
         }
@@ -54,7 +54,7 @@ void labels_build_table(struct SourceFile *source_file) {
       case PARSED_INSTR:
         address_counter += i8080_instr_size(p->instr.enc_t);
         if (address_counter > 0x10000) {
-          diagnostics_add(source_file, p->instr.range, "program exceeds 64KB address space (at byte %n)", (uint64_t)address_counter);
+          diagnostics_add(source_file, DIAG_PROGRAM_TOO_LARGE, p->instr.range, "program exceeds 64KB address space (at byte %n)", (uint64_t)address_counter);
         }
         break;
     }
@@ -72,7 +72,7 @@ void labels_resolve_all(struct SourceFile *source_file) {
           p->instr.number.type = OP_VALUE;
           p->instr.number.value = resolved_val;
         } else {
-          diagnostics_add(source_file, p->instr.number.range, "undefined label '%s'", p->instr.number.label);
+          diagnostics_add(source_file, DIAG_UNDEFINED_LABEL, p->instr.number.range, "undefined label '%s'", p->instr.number.label);
         }
       }
     }

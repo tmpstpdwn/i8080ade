@@ -153,11 +153,8 @@ uint8_t i8080_instr_size(enum EncType enc_t) {
 enum EncType i8080_opcode_enc(uint8_t opcode) {
   const char *mnemonic = i8080_opcode_mnemonic(opcode);
   if (!mnemonic) return ENC_NONE;
-
-  struct Slice slice = slice_from(mnemonic, 0, strlen(mnemonic));
-
   struct OpcodeRec oprec;
-  if (i8080_opcode_rec(slice, &oprec))
+  if (i8080_opcode_rec(slice_whole(mnemonic), &oprec))
     return oprec.enc_t;
  return ENC_NONE;
 }
@@ -221,8 +218,7 @@ bool i8080_opcode_rec(struct Slice mnemonic, struct OpcodeRec *oprec) {
     return false;
 
   for (int i = 0; opcode_rec[i].mnemonic != NULL; i++) {
-    struct Slice slice = slice_from(opcode_rec[i].mnemonic, 0, strlen(opcode_rec[i].mnemonic));
-    if (slice_eq(mnemonic, slice, true)) {
+    if (slice_eq(mnemonic, slice_whole(opcode_rec[i].mnemonic), true)) {
       *oprec = opcode_rec[i];
       return true;
     }
@@ -404,8 +400,7 @@ int i8080_reg_code(struct Slice reg, enum EncType enc_t) {
   }
 
   for (int i = 0; i < count; i++) {
-    struct Slice slice = slice_from(table[i], 0, strlen(table[i]));
-    if (slice_eq(reg, slice, true))
+    if (slice_eq(reg, slice_whole(table[i]), true))
       return i;
   }
 

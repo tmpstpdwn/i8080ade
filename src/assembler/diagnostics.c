@@ -13,6 +13,26 @@
 #define RED   "\033[31m"
 #define RESET "\033[0m"
 
+static const char *const diag_kind_names[] = {
+  [DIAG_UNRECOGNISED_CHAR]       = "UNRECOGNISED_CHAR",
+  [DIAG_LABEL_IS_MNEMONIC]       = "LABEL_IS_MNEMONIC",
+  [DIAG_LABEL_IS_REGISTER]       = "LABEL_IS_REGISTER",
+  [DIAG_INVALID_LABEL_NAME]      = "INVALID_LABEL_NAME",
+  [DIAG_EXPECTED_MNEMONIC]       = "EXPECTED_MNEMONIC",
+  [DIAG_INCOMPLETE_INSTRUCTION]  = "INCOMPLETE_INSTRUCTION",
+  [DIAG_EXPECTED_COMMA]          = "EXPECTED_COMMA",
+  [DIAG_MALFORMED_NUMBER]        = "MALFORMED_NUMBER",
+  [DIAG_EXPECTED_NUMBER_OR_LABEL] = "EXPECTED_NUMBER_OR_LABEL",
+  [DIAG_EXPECTED_NUMBER]         = "EXPECTED_NUMBER",
+  [DIAG_EXPECTED_REGISTER]       = "EXPECTED_REGISTER",
+  [DIAG_TRAILING_TOKENS]         = "TRAILING_TOKENS",
+  [DIAG_MOV_M_M]                 = "MOV_M_M",
+  [DIAG_VALUE_OUT_OF_RANGE]      = "VALUE_OUT_OF_RANGE",
+  [DIAG_DUPLICATE_LABEL]         = "DUPLICATE_LABEL",
+  [DIAG_PROGRAM_TOO_LARGE]       = "PROGRAM_TOO_LARGE",
+  [DIAG_UNDEFINED_LABEL]         = "UNDEFINED_LABEL",
+};
+
 static bool diagnostic_insert(struct SourceFile *source_file, const struct Diagnostic *diagnostic) {
   size_t d_sz = vector_len(source_file->diagnostics);
   size_t i = 0;
@@ -32,10 +52,11 @@ static bool diagnostic_insert(struct SourceFile *source_file, const struct Diagn
   return vector_insert(source_file->diagnostics, i, diagnostic);
 }
 
-bool diagnostics_add(struct SourceFile *source_file, struct SourceRange range, const char *fmt, ...) {
+bool diagnostics_add(struct SourceFile *source_file, enum DiagKind kind, struct SourceRange range, const char *fmt, ...) {
   if (!source_file || !fmt) return false;
 
   struct Diagnostic diagnostic = {
+    .kind = kind,
     .range = range,
     .fmt = fmt,
     .arg_count = 0,
@@ -104,7 +125,24 @@ static void fprint_diag(FILE *out, const struct Diagnostic *d) {
   }
 }
 
-void diagnostics_print(struct SourceFile *source_file) {
+void diagnostics_print_raw(struct SourceFile *source_file) {
+  if (!source_file) return;
+
+  for (size_t i = 0; i < vector_len(source_file->diagnostics); i++) {
+    struct Diagnostic *d = vector_get_elem(source_file->diagnostics, i);
+    size_t line = d->range.lineno;
+    struct LineOffset *line_offset = vector_get_elem(source_file->line_offsets, line);
+    size_t start = d->range.start_offset - line_offset->offset;
+    size_t end = d->range.end_offset - line_offset->offset;
+
+    printf("%zu:%zu->%zu: %s\n",
+           line + 1, start + 1, end + 1,
+           diag_kind_names[d->kind]
+          );
+  }
+}
+
+void diagnostics_print_pretty(struct SourceFile *source_file) {
   if (!source_file) return;
 
   for (size_t i = 0; i < vector_len(source_file->diagnostics); i++) {
